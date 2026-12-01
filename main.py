@@ -819,6 +819,22 @@ def list_llink_credit_catalog():
     }
 
 
+@app.get("/api/llink/credits/quote")
+def quote_llink_credit_purchase(credits: int):
+    """Retourne le montant CDF exact que le checkout utilisera pour ce nombre de crédits."""
+    rate = _llink_cdf_per_usd()
+    amount = _llink_credit_price_cdf(credits, rate)
+    return {
+        "product": "llink",
+        "credits": credits,
+        "amount_cdf": int(amount),
+        "amount": float(amount),
+        "currency": "CDF",
+        "credit_usd": "0.01",
+        "cdf_per_usd": float(rate),
+    }
+
+
 @app.get("/api/llink/plans")
 def list_llink_plans():
     raise HTTPException(status_code=410, detail="Les abonnements Llink sont arrêtés. Les achats se font en crédits.")
