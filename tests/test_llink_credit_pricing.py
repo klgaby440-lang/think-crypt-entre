@@ -45,3 +45,20 @@ def test_think_credit_price_rejects_amount_above_cinetpay_limit():
     with pytest.raises(HTTPException) as exc:
         main._llink_credit_price_cdf(500_000, Decimal("2800"))
     assert exc.value.status_code == 422
+
+
+def test_credit_quote_returns_the_exact_checkout_amount(monkeypatch):
+    monkeypatch.setenv("LLINK_CDF_PER_USD", "2800")
+    quote = main.quote_llink_credit_purchase(4)
+    assert quote["credits"] == 4
+    assert quote["amount_cdf"] == 115
+    assert quote["currency"] == "CDF"
+    assert quote["cdf_per_usd"] == 2800.0
+
+
+def test_credit_quote_uses_checkout_validation(monkeypatch):
+    monkeypatch.setenv("LLINK_CDF_PER_USD", "2800")
+    with pytest.raises(HTTPException) as exc:
+        main.quote_llink_credit_purchase(3)
+    assert exc.value.status_code == 422
+
