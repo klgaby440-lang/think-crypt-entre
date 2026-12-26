@@ -1095,6 +1095,53 @@ def crypt_console_internal_users(
     return {"status": True, "data": result}
 
 
+
+
+@app.get("/api/internal/crypt-console/accounts")
+def crypt_console_internal_account_directory(
+    query: str = "",
+    limit: int = 100,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    _service: bool = Depends(require_crypt_console_service),
+):
+    """Répertoire paginé des comptes Think, y compris les comptes hérités."""
+    limit = max(1, min(int(limit or 100), 200))
+    offset = max(0, min(int(offset or 0), 100000))
+    statement = db.query(ThinkUser).order_by(ThinkUser.created_at.desc(), ThinkUser.think_id.asc())
+    term = str(query or "").strip()
+    if term:
+        if len(term) < 3:
+            raise HTTPException(status_code=422, detail="Saisis au moins 3 caractères pour rechercher un compte.")
+        pattern = "%" + term.replace("%", "\\%").replace("_", "\\_") + "%"
+        statement = statement.filter(or_(
+            ThinkUser.crypt_id.ilike(pattern, escape="\\"),
+            ThinkUser.think_id.ilike(pattern, escape="\\"),
+            ThinkUser.email.ilike(pattern, escape="\\"),
+            ThinkUser.full_name.ilike(pattern, escape="\\"),
+        ))
+    rows = statement.offset(offset).limit(limit + 1).all()
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    return {
+        "status": True,
+        "data": [{
+            "crypt_id": user.crypt_id,
+            "think_id": user.think_id,
+            "email": user.email,
+            "full_name": user.full_name,
+            "is_active": bool(user.is_active),
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+        } for user in rows],
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "has_more": has_more,
+            "next_offset": offset + len(rows) if has_more else None,
+        },
+    }
+
+
 @app.patch("/api/internal/crypt-console/users/{crypt_id}/status")
 def crypt_console_internal_update_user_status(
     crypt_id: str,
