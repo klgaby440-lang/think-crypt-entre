@@ -93,3 +93,19 @@ def _new_user_for_console(db):
     db.commit()
     db.refresh(user)
     return user
+
+
+def test_crypt_console_account_directory_lists_and_searches_legacy_accounts(monkeypatch, db_session):
+    monkeypatch.setenv("CRYPT_CONSOLE_SERVICE_TOKEN", "console-service-secret-" + ("x" * 40))
+    user = _new_user_for_console(db_session)
+    all_accounts = main.crypt_console_internal_account_directory(
+        query="", limit=10, offset=0, db=db_session, _service=True,
+    )
+    assert all_accounts["status"] is True
+    assert any(row["think_id"] == user.think_id for row in all_accounts["data"])
+    found = main.crypt_console_internal_account_directory(
+        query=user.think_id, limit=10, offset=0, db=db_session, _service=True,
+    )
+    assert len(found["data"]) == 1
+    assert found["data"][0]["crypt_id"] == user.crypt_id
+    assert "password_hash" not in found["data"][0]
